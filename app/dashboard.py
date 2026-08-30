@@ -185,8 +185,12 @@ class TerminalDashboard:
                 grid.add_row("Last Error", f"[red]{session.metrics.last_error[:90]}[/red]")
         else:
             try:
-                free = SessionManager(self.config.storage.sessions_directory).sessions_directory
-                disk = shutil.disk_usage(free if free.exists() else free.parent)
+                probe = SessionManager(
+                    self.config.storage.sessions_directory
+                ).sessions_directory
+                while not probe.exists() and probe != probe.parent:
+                    probe = probe.parent
+                disk = shutil.disk_usage(probe)
                 grid.add_row("Disk Free", f"{disk.free / (1024**3):.1f} GB")
             except OSError:
                 pass
@@ -411,7 +415,11 @@ class TerminalDashboard:
             self._status_message = "Start a session before opening the transcript viewer"
             return
         path = self.session.paths.russian_transcript
-        success, command = launch_transcript_viewer(path, self.project_directory)
+        success, command = launch_transcript_viewer(
+            path,
+            self.project_directory,
+            self.config.transcript.viewer_poll_ms,
+        )
         if success:
             self._viewer_opened_for = path
             self._status_message = "Russian transcript viewer opened"

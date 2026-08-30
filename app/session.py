@@ -245,8 +245,9 @@ class LiveSession:
             self.archive.update(state=state.value)
 
     def _disk_free_gb(self) -> float:
-        directory = self.config.storage.sessions_directory
-        probe = directory if directory.exists() else directory.parent
+        probe = self.config.storage.sessions_directory
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
         return shutil.disk_usage(probe).free / (1024**3)
 
     async def _disk_monitor(self) -> None:

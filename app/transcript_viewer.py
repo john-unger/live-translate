@@ -13,15 +13,24 @@ from pathlib import Path
 from rich.console import Console
 
 
-def manual_viewer_command(transcript_path: Path) -> str:
-    return (
-        f"{shlex.quote(sys.executable)} -m app.transcript_viewer "
-        f"{shlex.quote(str(transcript_path.resolve()))}"
-    )
+def manual_viewer_command(transcript_path: Path, poll_ms: int = 250) -> str:
+    arguments = [
+        sys.executable,
+        "-m",
+        "app.transcript_viewer",
+        str(transcript_path.resolve()),
+        "--poll-ms",
+        str(poll_ms),
+    ]
+    if platform.system() == "Windows":
+        return subprocess.list2cmdline(arguments)
+    return shlex.join(arguments)
 
 
-def launch_transcript_viewer(transcript_path: Path, project_directory: Path) -> tuple[bool, str]:
-    command = manual_viewer_command(transcript_path)
+def launch_transcript_viewer(
+    transcript_path: Path, project_directory: Path, poll_ms: int = 250
+) -> tuple[bool, str]:
+    command = manual_viewer_command(transcript_path, poll_ms)
     shell_command = f"cd {shlex.quote(str(project_directory))} && {command}"
     try:
         system = platform.system()
@@ -34,13 +43,29 @@ def launch_transcript_viewer(transcript_path: Path, project_directory: Path) -> 
             executable = shutil.which("wt.exe")
             if executable:
                 subprocess.Popen(
-                    [executable, "new-tab", sys.executable, "-m", "app.transcript_viewer", str(transcript_path)],
+                    [
+                        executable,
+                        "new-tab",
+                        sys.executable,
+                        "-m",
+                        "app.transcript_viewer",
+                        str(transcript_path),
+                        "--poll-ms",
+                        str(poll_ms),
+                    ],
                     cwd=project_directory,
                     creationflags=flags,
                 )
             else:
                 subprocess.Popen(
-                    [sys.executable, "-m", "app.transcript_viewer", str(transcript_path)],
+                    [
+                        sys.executable,
+                        "-m",
+                        "app.transcript_viewer",
+                        str(transcript_path),
+                        "--poll-ms",
+                        str(poll_ms),
+                    ],
                     cwd=project_directory,
                     creationflags=flags,
                 )
