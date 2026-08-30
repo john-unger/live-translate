@@ -73,6 +73,7 @@ class StorageConfig:
 @dataclass(slots=True)
 class OpenAIConfig:
     realtime_model: str = "gpt-realtime-translate"
+    realtime_transcription_model: str = "gpt-realtime-whisper"
     transcription_model: str = "gpt-transcribe"
     connect_timeout_seconds: float = 15.0
     transcription_timeout_seconds: float = 1_800.0
@@ -233,4 +234,3 @@ def save_config(config: AppConfig, path: str | Path | None = None) -> Path:
     temporary.replace(destination)
     config.config_path = destination
     return destination
-

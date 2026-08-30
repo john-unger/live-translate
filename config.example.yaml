@@ -42,6 +42,7 @@ storage:
 
 openai:
   realtime_model: gpt-realtime-translate
+  realtime_transcription_model: gpt-realtime-whisper
   transcription_model: gpt-transcribe
   connect_timeout_seconds: 15
   transcription_timeout_seconds: 1800
@@ -57,4 +58,3 @@ transcription:
     A Christian church sermon in English with Bible quotations, Scripture
     references, biblical names, and theological vocabulary.
   terminology_file: ./evaluation/church-terminology.txt
-
