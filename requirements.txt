@@ -1,0 +1,9 @@
+numpy>=1.26,<3
+openai>=2.20,<3
+python-dotenv>=1.0,<2
+PyYAML>=6.0,<7
+rich>=13.9,<15
+sounddevice>=0.5,<1
+soxr>=0.5,<1
+websockets>=14,<16
+

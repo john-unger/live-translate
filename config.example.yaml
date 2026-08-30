@@ -1,0 +1,60 @@
+translation:
+  source_language: en
+  target_language: ru
+
+languages:
+  source:
+    live_transcript: false
+    post_transcript: true
+    live_audio: false
+    save_audio: true
+  translation:
+    live_transcript: true
+    post_transcript: false
+    live_audio: true
+    save_audio: true
+
+audio:
+  input_device: null
+  input_channel: null
+  output_device: null
+  capture_sample_rate: 48000
+  block_ms: 20
+  output_volume: 1.0
+  noise_reduction: null
+
+playback:
+  jitter_buffer_ms: 250
+  max_buffer_ms: 3000
+
+reconnect:
+  enabled: true
+  max_backoff_seconds: 30
+  live_recovery_buffer_ms: 1000
+  unavailable_after_attempts: 5
+  close_timeout_seconds: 20
+  rotation_margin_seconds: 15
+
+storage:
+  sessions_directory: ./sessions
+  low_disk_warning_gb: 10
+  critical_disk_gb: 2
+
+openai:
+  realtime_model: gpt-realtime-translate
+  transcription_model: gpt-transcribe
+  connect_timeout_seconds: 15
+  transcription_timeout_seconds: 1800
+
+transcript:
+  auto_open_viewer: true
+  viewer_poll_ms: 250
+
+transcription:
+  chunk_target_mb: 20
+  silence_search_seconds: 10
+  prompt: >-
+    A Christian church sermon in English with Bible quotations, Scripture
+    references, biblical names, and theological vocabulary.
+  terminology_file: ./evaluation/church-terminology.txt
+
