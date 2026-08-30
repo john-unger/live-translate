@@ -118,6 +118,10 @@ class LiveSession:
     def playback_overruns(self) -> int:
         return self.playback.buffer.overruns
 
+    @property
+    def source_finished(self) -> bool:
+        return self._source_finished.is_set()
+
     def _translation_enabled(self) -> bool:
         capabilities = self.config.languages.translation
         return bool(
