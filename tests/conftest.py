@@ -10,6 +10,13 @@ from app.audio.types import AudioChunk
 from app.config import AppConfig
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """Make the repository-local temp parent available in a fresh clone."""
+    base_temp = config.getoption("basetemp")
+    if base_temp:
+        Path(base_temp).parent.mkdir(parents=True, exist_ok=True)
+
+
 class FakeAudioSource(AudioSource):
     def __init__(
         self,
@@ -59,4 +66,3 @@ def app_config(tmp_path: Path) -> AppConfig:
     config.reconnect.rotation_margin_seconds = 0
     config.transcript.auto_open_viewer = False
     return config
-
