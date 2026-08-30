@@ -1,5 +1,7 @@
 # Church Translator
 
+[![Tests](https://github.com/john-unger/live-translate/actions/workflows/tests.yml/badge.svg)](https://github.com/john-unger/live-translate/actions/workflows/tests.yml)
+
 A production-oriented terminal application that records a church sermon in
 English, streams it to OpenAI's dedicated Realtime Translation API, plays and
 archives the Russian translated speech, writes the Russian transcript live, and
@@ -436,6 +438,11 @@ chunking, bilingual output, errors, and the one-transcript-per-language rule.
 Automated tests do not establish English-to-Russian quality. Use the script and
 fluent-reviewer procedure in `evaluation/` before deployment.
 
+GitHub Actions runs this hardware-free suite on every pull request and push to
+`main` across Python 3.11–3.13, macOS, and Windows. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for development expectations, live-audio
+testing notes, and the pre-pull-request checklist.
+
 ## What still requires physical testing
 
 Before use in a service, test on the exact computer, mixer/interface, output
@@ -474,4 +481,3 @@ or translation correctness.
 - `evaluation/` — terminology and manual quality evaluation material
 - `scripts/repair_wav.py` — crash-recovery utility
 - `tests/` — hardware/API-independent suite
-

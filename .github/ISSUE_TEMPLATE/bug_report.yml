@@ -1,0 +1,63 @@
+name: Bug report
+description: Report a reproducible dashboard, audio, translation, or transcript problem
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API keys, `.env` contents, private sermon audio, transcripts, or identifiable congregation data.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include the operator-visible symptom and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version, and terminal application.
+      placeholder: macOS 15, Python 3.13, Terminal.app
+    validations:
+      required: true
+
+  - type: textarea
+    id: audio
+    attributes:
+      label: Audio and network context
+      description: Device/interface model, routing, sample rate, and whether a real API connection was involved. Do not attach captured church audio.
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics
+      description: Paste only relevant log/events excerpts after removing secrets and personal content.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Safety checks
+      options:
+        - label: I removed API keys and other secrets.
+          required: true
+        - label: I removed private audio, transcripts, and identifiable personal information.
+          required: true
+        - label: I searched existing issues for the same problem.
+          required: true
+
