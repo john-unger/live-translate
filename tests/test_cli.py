@@ -44,6 +44,7 @@ def test_main_wav_mode_runs_the_production_pipeline_without_hardware(
     )
     environment = os.environ.copy()
     environment.pop("OPENAI_API_KEY", None)
+    environment["PYTHONIOENCODING"] = "cp1252"
     project = Path(__file__).resolve().parents[1]
 
     result = subprocess.run(
@@ -60,6 +61,7 @@ def test_main_wav_mode_runs_the_production_pipeline_without_hardware(
         env=environment,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=10,
         check=False,
     )

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import signal
+import sys
 from pathlib import Path
 
 from rich.console import Console
@@ -11,6 +12,14 @@ from app.config import load_config
 from app.dashboard import TerminalDashboard, print_audio_devices
 from app.logging_setup import configure_root_logging
 from app.translation.openai_realtime import test_openai_connection
+
+
+def configure_standard_streams() -> None:
+    """Use UTF-8 when Windows redirects output through a legacy code page."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
 
 
 def parse_args() -> argparse.Namespace:
@@ -59,6 +68,7 @@ async def run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    configure_standard_streams()
     args = parse_args()
     configure_root_logging()
     if args.list_devices:
@@ -74,4 +84,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
