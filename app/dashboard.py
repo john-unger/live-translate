@@ -75,6 +75,9 @@ class AsyncKeyReader:
         self.active = False
         if os.name == "nt":
             self._windows_stop.set()
+            if self._windows_thread and self._windows_thread.is_alive():
+                self._windows_thread.join(timeout=0.2)
+            self._windows_thread = None
         elif self._loop is not None and self._fd is not None:
             import termios
 
