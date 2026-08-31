@@ -45,6 +45,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+            constraints.txt
 
       - name: Install PortAudio on Linux
         if: runner.os == 'Linux'

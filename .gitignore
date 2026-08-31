@@ -17,4 +17,4 @@ dist/
 build/
 /guidance/*
 !/guidance/README.md
-!/guidance/*.example.txt
+!/guidance/church-background.example.txt

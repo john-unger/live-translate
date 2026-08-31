@@ -29,8 +29,8 @@ def load_guidance_documents(
 ) -> list[GuidanceDocument]:
     """Validate and snapshot UTF-8 guidance before a service starts."""
     candidates: list[tuple[Path, Literal["background", "session"]]] = []
-    candidates.extend((path, "background") for path in background_files)
     candidates.extend((path, "session") for path in session_files)
+    candidates.extend((path, "background") for path in background_files)
     if len(candidates) > MAX_GUIDANCE_FILES:
         raise ValueError(f"At most {MAX_GUIDANCE_FILES} guidance documents may be selected")
 

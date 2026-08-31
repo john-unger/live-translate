@@ -84,7 +84,8 @@ quality, and failure-mode evaluation.
 - The file-transcription call uses SDK-native `prompt`, `keywords`, and
   `languages` arguments rather than an untyped `extra_body` escape hatch.
 - The complete hardware-free suite passes with the current supported runtime
-  dependency floors recorded in `requirements.txt`.
+  dependency ranges recorded in `requirements.txt` and the exact direct and
+  transitive versions pinned in `constraints.txt`.
 
 Release reference:
 

@@ -111,10 +111,11 @@ The detailed verification record is in
 - A separate audio input and Russian listening output for a live service
 - PortAudio through the `sounddevice` package
 
-The dependency floors in `requirements.txt` were tested on 2026-08-31 against
+The dependency ranges in `requirements.txt` were tested on 2026-08-31 against
 the current stable releases, including OpenAI Python SDK `3.6.0`, Rich `15.0.0`,
-soxr `1.1.0`, and websockets `17.1`. Upper bounds stop untested future major
-versions from entering production installs silently.
+soxr `1.1.0`, and websockets `17.1`. `constraints.txt` pins the exact verified
+direct and transitive environment used by normal installs and CI. Upper bounds
+also document the supported major-version envelope.
 
 Do not use the macOS system Python 3.9. Create the virtual environment with a
 supported Python explicitly.
@@ -298,8 +299,8 @@ Add sermon-specific supporting documents by repeating `--context-file`:
 
 ```bash
 python main.py \
-  --context-file notes/romans-8-sermon.txt \
-  --context-file notes/current-series-background.md
+  --context-file guidance/romans-8-sermon.txt \
+  --context-file guidance/current-series-background.md
 ```
 
 WAV mode uses the same session, resampling, WebSocket, transcript, playback,
@@ -383,6 +384,10 @@ There are two levels of guidance:
 - Session documents are selected after pressing **S**, or supplied with one or
   more `--context-file` arguments. These can contain the planned sermon outline,
   likely Scripture references, names, or the current series background.
+
+Session-specific documents receive the context budget before reusable
+background documents, so the current sermon outline cannot be crowded out by a
+long general background file.
 
 Supported files are UTF-8 `.txt`, `.text`, `.md`, `.markdown`, and `.rst`, up to
 the configured per-file limit. Up to 20 files are accepted. Every selected file

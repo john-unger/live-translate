@@ -20,7 +20,7 @@ def test_guidance_is_validated_deduplicated_and_archived(tmp_path: Path) -> None
     )
 
     assert len(documents) == 1
-    assert documents[0].source_kind == "background"
+    assert documents[0].source_kind == "session"
     destination = tmp_path / "session" / "supporting-documents"
     destination.parent.mkdir()
     records = archive_guidance_documents(documents, destination)
@@ -43,6 +43,26 @@ def test_guidance_prompt_is_bounded_and_warns_against_invention(tmp_path: Path) 
     assert "A church sermon." in prompt
     assert "Romans" in prompt
     assert "Transcribe only audible speech" in prompt
+    assert truncated is True
+
+
+def test_session_notes_take_priority_over_reusable_background(tmp_path: Path) -> None:
+    background = tmp_path / "background.txt"
+    session = tmp_path / "sunday.txt"
+    background.write_text("B" * 100, encoding="utf-8")
+    session.write_text("Romans eight", encoding="utf-8")
+    documents = load_guidance_documents(
+        background_files=[background],
+        session_files=[session],
+    )
+    prompt, truncated = build_transcription_prompt(
+        "",
+        documents,
+        max_characters=len("Romans eight"),
+    )
+
+    assert "Romans eight" in prompt
+    assert "BBBB" not in prompt
     assert truncated is True
 
 

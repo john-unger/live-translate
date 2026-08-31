@@ -353,17 +353,16 @@ class TerminalDashboard:
 
     def _ask_session_setup(self) -> tuple[str, tuple[Path, ...]]:
         name = Prompt.ask("Session name", default=self.session_name)
-        default_files = ", ".join(str(path) for path in self.context_files)
-        selected = Prompt.ask(
-            "Supporting documents (.txt/.md, comma-separated; blank = none)",
-            default=default_files,
-        )
-        paths = tuple(
-            Path(item.strip().strip('"')).expanduser().resolve()
-            for item in selected.split(",")
-            if item.strip().strip('"')
-        )
-        return name, paths
+        paths = list(self.context_files)
+        if paths:
+            self.console.print("Preselected supporting documents:")
+            for path in paths:
+                self.console.print(f"  - {path}")
+        while Confirm.ask("Add a supporting document (.txt/.md)?", default=False):
+            selected = Prompt.ask("Document path").strip().strip("'\"")
+            if selected:
+                paths.append(Path(selected).expanduser().resolve())
+        return name, tuple(paths)
 
     async def _begin_session(
         self,
