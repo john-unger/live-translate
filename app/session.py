@@ -17,6 +17,7 @@ from app.audio.playback import AudioPlayback
 from app.audio.recording import WavRecorder
 from app.audio.resample import PCM16Resampler, PCMFrameAssembler
 from app.config import AppConfig
+from app.guidance import GuidanceDocument, archive_guidance_documents
 from app.logging_setup import add_session_log, remove_session_log
 from app.sessions.artifacts import utc_now
 from app.sessions.bilingual import create_bilingual_transcript
@@ -71,12 +72,14 @@ class LiveSession:
         playback: AudioPlayback,
         transport_factory: Callable[[], TranslationTransport] | None,
         transcription_service: TranscriptionService | None,
+        guidance_documents: tuple[GuidanceDocument, ...] = (),
     ):
         self.config = config
         self.source = source
         self.playback = playback
         self.transport_factory = transport_factory
         self.transcription_service = transcription_service
+        self.guidance_documents = guidance_documents
         self.state = SessionState.READY
         self.metrics = SessionMetrics()
         self.archive: SessionArchive | None = None
@@ -159,6 +162,7 @@ class LiveSession:
         self.metrics.disk_free_gb = free_gb
         LOGGER.info("Starting session", extra={"session_id": self.archive.metadata["session_id"]})
         try:
+            self._archive_guidance()
             await self.source.start()
             self._english_recorder = WavRecorder(
                 self.archive.paths.english_audio, self.source.sample_rate
@@ -212,6 +216,45 @@ class LiveSession:
         except TimeoutError:
             self._set_state(SessionState.RECONNECTING)
         return self.state
+
+    def _archive_guidance(self) -> None:
+        assert self.archive is not None
+        guidance_records = archive_guidance_documents(
+            self.guidance_documents,
+            self.archive.paths.supporting_documents,
+        )
+        guidance_metadata = {
+            "documents": guidance_records,
+            "live_translation_applied": False,
+            "post_transcription_configured": bool(
+                guidance_records
+                and self.config.languages.source.post_transcript
+                and self.transcription_service is not None
+            ),
+            "post_transcription_applied": False,
+            "post_transcription_max_characters": self.config.guidance.max_characters,
+            "context_truncated": sum(
+                int(record["characters"]) for record in guidance_records
+            )
+            > self.config.guidance.max_characters,
+        }
+        if guidance_records:
+            self.archive.metadata["generated_files"]["supporting_documents"] = [
+                f"{self.archive.paths.supporting_documents.name}/{record['filename']}"
+                for record in guidance_records
+            ]
+            self.archive.events.write(
+                "guidance.archived",
+                document_count=len(guidance_records),
+                post_transcription_configured=guidance_metadata[
+                    "post_transcription_configured"
+                ],
+                live_translation_applied=False,
+            )
+        self.archive.update(
+            guidance=guidance_metadata,
+            generated_files=self.archive.metadata["generated_files"],
+        )
 
     async def _fail_start(self, exc: Exception) -> None:
         self.metrics.last_error = str(exc)
@@ -614,6 +657,14 @@ class LiveSession:
                 self.archive.paths.english_audio,
                 self.archive.paths.english_transcript,
             )
+            guidance_metadata = self.archive.metadata.get("guidance", {})
+            if guidance_metadata.get("post_transcription_configured"):
+                guidance_metadata["post_transcription_applied"] = True
+                self.archive.events.write(
+                    "guidance.post_transcription_applied",
+                    document_count=len(guidance_metadata.get("documents", [])),
+                )
+                self.archive.update(guidance=guidance_metadata)
             self.archive.metadata["generated_files"]["english_transcript"] = (
                 self.archive.paths.english_transcript.name
             )

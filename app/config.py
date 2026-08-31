@@ -97,6 +97,13 @@ class TranscriptionConfig:
 
 
 @dataclass(slots=True)
+class GuidanceConfig:
+    background_files: list[Path] = field(default_factory=list)
+    max_characters: int = 20_000
+    max_file_bytes: int = 1_000_000
+
+
+@dataclass(slots=True)
 class AppConfig:
     translation: TranslationConfig = field(default_factory=TranslationConfig)
     languages: LanguagesConfig = field(default_factory=LanguagesConfig)
@@ -107,6 +114,7 @@ class AppConfig:
     openai: OpenAIConfig = field(default_factory=OpenAIConfig)
     transcript: TranscriptConfig = field(default_factory=TranscriptConfig)
     transcription: TranscriptionConfig = field(default_factory=TranscriptionConfig)
+    guidance: GuidanceConfig = field(default_factory=GuidanceConfig)
     config_path: Path | None = field(default=None, repr=False, compare=False)
 
     def validate(self) -> None:
@@ -132,6 +140,10 @@ class AppConfig:
             raise ValueError("critical_disk_gb cannot exceed low_disk_warning_gb")
         if not 1 <= self.transcription.chunk_target_mb < 25:
             raise ValueError("transcription.chunk_target_mb must be at least 1 and below 25")
+        if self.guidance.max_characters <= 0:
+            raise ValueError("guidance.max_characters must be positive")
+        if self.guidance.max_file_bytes <= 0:
+            raise ValueError("guidance.max_file_bytes must be positive")
 
     @property
     def api_key(self) -> str | None:
@@ -153,6 +165,9 @@ def _language_capabilities(values: Mapping[str, Any]) -> LanguageCapabilities:
 
 def _from_mapping(values: Mapping[str, Any], config_path: Path | None) -> AppConfig:
     languages = values["languages"]
+    background_files = values["guidance"]["background_files"]
+    if not isinstance(background_files, list):
+        raise ValueError("guidance.background_files must be a YAML list")
     config = AppConfig(
         translation=TranslationConfig(**values["translation"]),
         languages=LanguagesConfig(
@@ -173,6 +188,12 @@ def _from_mapping(values: Mapping[str, Any], config_path: Path | None) -> AppCon
                 "terminology_file": Path(values["transcription"]["terminology_file"]),
             }
         ),
+        guidance=GuidanceConfig(
+            **{
+                **values["guidance"],
+                "background_files": [Path(item) for item in background_files],
+            }
+        ),
         config_path=config_path,
     )
     config.validate()
@@ -186,6 +207,9 @@ def _defaults_mapping() -> dict[str, Any]:
     result["transcription"]["terminology_file"] = str(
         result["transcription"]["terminology_file"]
     )
+    result["guidance"]["background_files"] = [
+        str(path) for path in result["guidance"]["background_files"]
+    ]
     return result
 
 
@@ -217,6 +241,10 @@ def load_config(path: str | Path = "config.yaml") -> AppConfig:
         config.transcription.terminology_file = (
             base / config.transcription.terminology_file
         ).resolve()
+    config.guidance.background_files = [
+        path if path.is_absolute() else (base / path).resolve()
+        for path in config.guidance.background_files
+    ]
     return config
 
 
@@ -227,6 +255,9 @@ def save_config(config: AppConfig, path: str | Path | None = None) -> Path:
     values.pop("config_path", None)
     values["storage"]["sessions_directory"] = str(config.storage.sessions_directory)
     values["transcription"]["terminology_file"] = str(config.transcription.terminology_file)
+    values["guidance"]["background_files"] = [
+        str(item) for item in config.guidance.background_files
+    ]
     temporary = destination.with_suffix(destination.suffix + ".tmp")
     temporary.write_text(
         yaml.safe_dump(values, sort_keys=False, allow_unicode=True), encoding="utf-8"

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.audio.playback import NullPlayback
+from app.guidance import load_guidance_documents
 from app.session import LiveSession, SessionState
 from app.transcription.mock import MockTranscriptionService
 from app.translation.mock import MockTranslationTransport
@@ -17,6 +18,8 @@ from tests.conftest import FakeAudioSource
 @pytest.mark.asyncio
 async def test_full_mock_session_creates_required_artifacts(app_config) -> None:
     source = FakeAudioSource(chunks=30)
+    notes = app_config.storage.sessions_directory.parent / "notes.txt"
+    notes.write_text("The Sermon on the Mount", encoding="utf-8")
     transports: list[MockTranslationTransport] = []
 
     def factory() -> MockTranslationTransport:
@@ -30,6 +33,7 @@ async def test_full_mock_session_creates_required_artifacts(app_config) -> None:
         playback=NullPlayback(),
         transport_factory=factory,
         transcription_service=MockTranscriptionService("Good morning, church."),
+        guidance_documents=tuple(load_guidance_documents(session_files=[notes])),
     )
     assert await session.start("Sunday Service") == SessionState.LIVE
     await session.wait_until_source_ends()
@@ -49,6 +53,9 @@ async def test_full_mock_session_creates_required_artifacts(app_config) -> None:
     assert metadata["state"] == "COMPLETE"
     assert metadata["completion_status"] == "complete"
     assert metadata["metrics"]["recording_bytes"] > 0
+    assert metadata["guidance"]["live_translation_applied"] is False
+    assert metadata["guidance"]["post_transcription_applied"] is True
+    assert metadata["guidance"]["documents"][0]["filename"] == "notes.txt"
 
 
 @pytest.mark.asyncio
@@ -134,4 +141,3 @@ async def test_transcription_failure_preserves_recording_and_metadata(app_config
     assert metadata["state"] == "COMPLETE"
     assert metadata["completion_status"] == "complete_with_errors"
     assert metadata["transcription_status"] == "failed"
-

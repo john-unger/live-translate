@@ -4,10 +4,13 @@ import asyncio
 import logging
 import os
 import wave
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
 from openai import OpenAI
+
+from app.guidance import GuidanceDocument, build_transcription_prompt
 
 from .base import TranscriptionService
 
@@ -121,6 +124,8 @@ class OpenAITranscriptionService(TranscriptionService):
         chunk_target_mb: float = 20.0,
         silence_search_seconds: float = 10.0,
         timeout: float = 1_800.0,
+        guidance_documents: Sequence[GuidanceDocument] = (),
+        guidance_max_characters: int = 20_000,
     ):
         self.api_key = api_key
         self.model = model
@@ -130,6 +135,8 @@ class OpenAITranscriptionService(TranscriptionService):
         self.chunk_target_mb = chunk_target_mb
         self.silence_search_seconds = silence_search_seconds
         self.timeout = timeout
+        self.guidance_documents = tuple(guidance_documents)
+        self.guidance_max_characters = guidance_max_characters
 
     async def transcribe(self, audio_path: Path, transcript_path: Path) -> str:
         return await asyncio.to_thread(self._transcribe_sync, audio_path, transcript_path)
@@ -142,24 +149,37 @@ class OpenAITranscriptionService(TranscriptionService):
         )
         client = OpenAI(api_key=self.api_key, timeout=self.timeout)
         keywords = load_keywords(self.terminology_file)
+        guidance_prompt, guidance_truncated = build_transcription_prompt(
+            self.prompt,
+            self.guidance_documents,
+            max_characters=self.guidance_max_characters,
+        )
+        if guidance_truncated:
+            LOGGER.warning(
+                "Supporting-document context was truncated to %d characters",
+                self.guidance_max_characters,
+            )
         outputs: list[str] = []
         LOGGER.info("Starting English transcription in %d chunk(s)", len(chunks))
         for index, chunk in enumerate(chunks, start=1):
             prior_context = outputs[-1][-1_500:] if outputs else ""
-            prompt = self.prompt
+            prompt = guidance_prompt
             if prior_context:
                 prompt += "\nThe previous chronological chunk ended with:\n" + prior_context
             with chunk.open("rb") as audio_file:
+                request = {
+                    "model": self.model,
+                    "file": audio_file,
+                    "languages": [self.source_language],
+                }
+                if prompt:
+                    request["prompt"] = prompt
+                if keywords:
+                    request["keywords"] = keywords
                 result = client.audio.transcriptions.create(
-                    model=self.model,
-                    file=audio_file,
-                    prompt=prompt or None,
-                    extra_body={
-                        "keywords": keywords,
-                        "languages": [self.source_language],
-                    },
+                    **request,
                 )
-            text = str(result.text).strip()
+            text = str(result if isinstance(result, str) else result.text).strip()
             outputs.append(text)
             LOGGER.info("Finished English transcription chunk %d/%d", index, len(chunks))
         complete = "\n\n".join(value for value in outputs if value).rstrip() + "\n"
@@ -178,4 +198,3 @@ class OpenAITranscriptionService(TranscriptionService):
             except OSError:
                 pass
         return complete.rstrip()
-

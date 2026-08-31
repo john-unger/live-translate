@@ -24,6 +24,7 @@ class SessionPaths:
     english_transcript: Path
     russian_transcript: Path
     bilingual_transcript: Path
+    supporting_documents: Path
 
 
 class SessionArchive:
@@ -77,6 +78,7 @@ class SessionManager:
             english_transcript=directory / "english-transcript.txt",
             russian_transcript=directory / "russian-transcript.txt",
             bilingual_transcript=directory / "bilingual-transcript.txt",
+            supporting_documents=directory / "supporting-documents",
         )
         paths.russian_transcript.touch()
         paths.events.touch()
@@ -116,4 +118,3 @@ class SessionManager:
             (path for path in self.sessions_directory.iterdir() if path.is_dir()),
             reverse=True,
         )
-

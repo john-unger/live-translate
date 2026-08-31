@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import app.transcription.openai_transcription as module
+from app.guidance import load_guidance_documents
 from app.transcription.openai_transcription import OpenAITranscriptionService, chunk_wav
 
 
@@ -40,6 +41,8 @@ async def test_gpt_transcribe_receives_documented_context_hints(
     terminology = tmp_path / "terms.txt"
     _write_wav(source, 8_000)
     terminology.write_text("Jesus Christ\nJohn 3:16\n", encoding="utf-8")
+    notes = tmp_path / "sermon-notes.md"
+    notes.write_text("# Romans 8\nAdoption and assurance", encoding="utf-8")
     calls: list[dict] = []
 
     class FakeTranscriptions:
@@ -58,11 +61,14 @@ async def test_gpt_transcribe_receives_documented_context_hints(
         prompt="A church sermon.",
         terminology_file=terminology,
         source_language="en",
+        guidance_documents=load_guidance_documents(session_files=[notes]),
     )
     text = await service.transcribe(source, destination)
     assert text == "Good morning, church."
     assert destination.read_text(encoding="utf-8") == "Good morning, church.\n"
     assert calls[0]["model"] == "gpt-transcribe"
-    assert calls[0]["extra_body"]["languages"] == ["en"]
-    assert "John 3:16" in calls[0]["extra_body"]["keywords"]
-
+    assert calls[0]["languages"] == ["en"]
+    assert "John 3:16" in calls[0]["keywords"]
+    assert "Adoption and assurance" in calls[0]["prompt"]
+    assert "never insert document text that was not spoken" in calls[0]["prompt"]
+    assert "extra_body" not in calls[0]

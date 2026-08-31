@@ -27,6 +27,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     parser.add_argument("--input-file", type=Path, help="Use a prerecorded PCM WAV instead of a microphone")
     parser.add_argument("--session-name", default="Sunday Service")
+    parser.add_argument(
+        "--context-file",
+        type=Path,
+        action="append",
+        default=[],
+        help="Add a UTF-8 sermon/background text document (repeatable)",
+    )
     parser.add_argument("--no-viewer", action="store_true", help="Do not open a second transcript terminal")
     parser.add_argument("--list-devices", action="store_true", help="List audio devices and exit")
     parser.add_argument("--test-openai", action="store_true", help="Test Realtime translation access and exit")
@@ -40,6 +47,7 @@ async def run(args: argparse.Namespace) -> int:
         args.input_file = args.input_file.expanduser().resolve()
         if not args.input_file.exists():
             raise FileNotFoundError(args.input_file)
+    context_files = tuple(path.expanduser().resolve() for path in args.context_file)
     if args.test_openai:
         if not config.api_key:
             raise RuntimeError("OPENAI_API_KEY is not set")
@@ -57,6 +65,7 @@ async def run(args: argparse.Namespace) -> int:
         input_file=args.input_file,
         session_name=args.session_name,
         no_viewer=args.no_viewer,
+        context_files=context_files,
     )
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):

@@ -58,3 +58,11 @@ transcription:
     A Christian church sermon in English with Bible quotations, Scripture
     references, biblical names, and theological vocabulary.
   terminology_file: ./evaluation/church-terminology.txt
+
+guidance:
+  # Persistent church/classroom background. Copy the example file, edit it, and
+  # add ./guidance/church-background.txt here. These notes guide post-session
+  # English transcription; the dedicated live translator has no context field.
+  background_files: []
+  max_characters: 20000
+  max_file_bytes: 1000000

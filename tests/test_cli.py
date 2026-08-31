@@ -20,6 +20,8 @@ def test_main_wav_mode_runs_the_production_pipeline_without_hardware(
         output.writeframes(b"\x10\x00" * 2_400)
 
     sessions = tmp_path / "nested" / "archive" / "sessions"
+    notes = tmp_path / "sermon-notes.txt"
+    notes.write_text("Romans 8 and adoption", encoding="utf-8")
     config_path = tmp_path / "config.yaml"
     config_path.write_text(
         yaml.safe_dump(
@@ -55,6 +57,8 @@ def test_main_wav_mode_runs_the_production_pipeline_without_hardware(
             str(config_path),
             "--input-file",
             str(audio_path),
+            "--context-file",
+            str(notes),
             "--no-viewer",
         ],
         cwd=project,
@@ -71,3 +75,6 @@ def test_main_wav_mode_runs_the_production_pipeline_without_hardware(
     assert len(archives) == 1
     assert (archives[0] / "english-original.wav").stat().st_size > 44
     assert (archives[0] / "russian-transcript.txt").exists()
+    assert (archives[0] / "supporting-documents" / notes.name).read_text(
+        encoding="utf-8"
+    ) == "Romans 8 and adoption"

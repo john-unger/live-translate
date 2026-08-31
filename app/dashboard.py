@@ -29,6 +29,7 @@ from app.audio.devices import (
 )
 from app.audio.playback import NullPlayback, SoundDevicePlayback
 from app.config import AppConfig, load_config, save_config
+from app.guidance import load_guidance_documents
 from app.session import LiveSession, SessionState
 from app.sessions.manager import SessionManager
 from app.transcript_viewer import launch_transcript_viewer
@@ -117,6 +118,7 @@ class TerminalDashboard:
         input_file: Path | None = None,
         session_name: str = "Sunday Service",
         no_viewer: bool = False,
+        context_files: tuple[Path, ...] = (),
         console: Console | None = None,
     ):
         self.config = config
@@ -124,6 +126,7 @@ class TerminalDashboard:
         self.input_file = input_file
         self.session_name = session_name
         self.no_viewer = no_viewer
+        self.context_files = context_files
         self.console = console or Console()
         self.session: LiveSession | None = None
         self._start_task: asyncio.Task[SessionState] | None = None
@@ -230,7 +233,10 @@ class TerminalDashboard:
         keys.start()
         try:
             if self.input_file:
-                await self._begin_session(self.session_name or self.input_file.stem)
+                await self._begin_session(
+                    self.session_name or self.input_file.stem,
+                    self.context_files,
+                )
             while not self._shutdown.is_set():
                 self._advance_background_tasks()
                 if (
@@ -292,9 +298,10 @@ class TerminalDashboard:
             if self.session and self.session.state not in {SessionState.COMPLETE, SessionState.ERROR}:
                 self._status_message = "A session is already active"
                 return
-            name = await self._prompt(keys, live, self._ask_session_name)
-            if name:
-                await self._begin_session(str(name))
+            setup = await self._prompt(keys, live, self._ask_session_setup)
+            if setup:
+                name, context_files = setup
+                await self._begin_session(name, context_files)
         elif key == "e":
             if self.session and not self._stop_task:
                 self._status_message = "Finalizing recording, translation, and transcripts"
@@ -344,18 +351,60 @@ class TerminalDashboard:
             live.start(refresh=True)
             keys.start()
 
-    def _ask_session_name(self) -> str:
-        return Prompt.ask("Session name", default=self.session_name)
+    def _ask_session_setup(self) -> tuple[str, tuple[Path, ...]]:
+        name = Prompt.ask("Session name", default=self.session_name)
+        default_files = ", ".join(str(path) for path in self.context_files)
+        selected = Prompt.ask(
+            "Supporting documents (.txt/.md, comma-separated; blank = none)",
+            default=default_files,
+        )
+        paths = tuple(
+            Path(item.strip().strip('"')).expanduser().resolve()
+            for item in selected.split(",")
+            if item.strip().strip('"')
+        )
+        return name, paths
 
-    async def _begin_session(self, name: str) -> None:
+    async def _begin_session(
+        self,
+        name: str,
+        context_files: tuple[Path, ...] = (),
+    ) -> None:
         if self._start_task:
             return
-        self.session = self._build_session(self.config, self.input_file)
+        self.context_files = context_files
+        try:
+            self.session = self._build_session(
+                self.config,
+                self.input_file,
+                context_files,
+            )
+        except Exception as exc:
+            if self.input_file:
+                raise
+            self._status_message = f"Cannot start session: {exc}"
+            return
         self._viewer_opened_for = None
-        self._status_message = "Starting local recording and OpenAI translation"
+        count = len(self.session.guidance_documents)
+        guidance_status = f" with {count} supporting document(s)" if count else ""
+        self._status_message = (
+            "Starting local recording and OpenAI translation" + guidance_status
+        )
         self._start_task = asyncio.create_task(self.session.start(name))
 
-    def _build_session(self, config: AppConfig, input_file: Path | None) -> LiveSession:
+    def _build_session(
+        self,
+        config: AppConfig,
+        input_file: Path | None,
+        context_files: tuple[Path, ...] = (),
+    ) -> LiveSession:
+        guidance_documents = tuple(
+            load_guidance_documents(
+                background_files=config.guidance.background_files,
+                session_files=context_files,
+                max_file_bytes=config.guidance.max_file_bytes,
+            )
+        )
         if input_file:
             source = FileAudioSource(
                 input_file, input_channel=config.audio.input_channel, block_ms=config.audio.block_ms
@@ -398,6 +447,8 @@ class TerminalDashboard:
                 chunk_target_mb=config.transcription.chunk_target_mb,
                 silence_search_seconds=config.transcription.silence_search_seconds,
                 timeout=config.openai.transcription_timeout_seconds,
+                guidance_documents=guidance_documents,
+                guidance_max_characters=config.guidance.max_characters,
             )
         else:
             transport_factory = None
@@ -408,6 +459,7 @@ class TerminalDashboard:
             playback=playback,
             transport_factory=transport_factory,
             transcription_service=transcription,
+            guidance_documents=guidance_documents,
         )
 
     def _open_viewer(self) -> None:
