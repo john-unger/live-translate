@@ -43,7 +43,7 @@ English archive continues uninterrupted.
 ## Current OpenAI API behavior
 
 The OpenAI integration was verified against the official documentation on
-2026-08-30. The implementation uses:
+2026-08-31. The implementation uses:
 
 - `gpt-realtime-translate`
 - `wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate`
@@ -61,10 +61,19 @@ The OpenAI integration was verified against the official documentation on
 
 Translation sessions are not general Realtime assistant conversations. They do
 not use `response.create`. The current translation-session configuration does not
-document prompts, instructions, keywords, or a glossary. Accordingly, this app
-does not send a fake terminology prompt to live translation. The terminology
-file is used only with the documented `prompt`, `keywords`, and `languages`
-fields of post-session `gpt-transcribe`.
+document prompts, instructions, keywords, a glossary, or file inputs.
+Accordingly, this app does not send a fake terminology prompt to live
+translation. The terminology file and selected guidance documents are used only
+with the documented `prompt`, `keywords`, and `languages` fields of post-session
+`gpt-transcribe`.
+
+Neither `gpt-realtime-translate` nor `gpt-transcribe` supports fine-tuning. For
+the current dedicated live translator, planned sermon notes cannot be preloaded
+to steer Russian output. A different future architecture could use a prompted
+general Realtime model, or context-aware live transcription followed by text
+translation and speech generation, but that would add latency and different
+turn/voice behavior. This project keeps the purpose-built continuous translator
+as its live production path.
 
 `session.created` supplies an `expires_at` timestamp. The official translation
 guide does not publish a single fixed maximum session duration, so the app
@@ -101,6 +110,11 @@ The detailed verification record is in
   Translation access)
 - A separate audio input and Russian listening output for a live service
 - PortAudio through the `sounddevice` package
+
+The dependency floors in `requirements.txt` were tested on 2026-08-31 against
+the current stable releases, including OpenAI Python SDK `3.6.0`, Rich `15.0.0`,
+soxr `1.1.0`, and websockets `17.1`. Upper bounds stop untested future major
+versions from entering production installs silently.
 
 Do not use the macOS system Python 3.9. Create the virtual environment with a
 supported Python explicitly.
@@ -245,6 +259,11 @@ audio:
 playback:
   jitter_buffer_ms: 250
   max_buffer_ms: 3000
+
+guidance:
+  background_files: []   # e.g. ./guidance/church-background.txt
+  max_characters: 20000
+  max_file_bytes: 1000000
 ```
 
 The dashboard's **Audio** menu lists indexes, names, channel counts, and defaults,
@@ -275,6 +294,14 @@ Prerecorded 16-bit PCM WAV integration mode:
 python main.py --input-file sample_audio/sermon.wav
 ```
 
+Add sermon-specific supporting documents by repeating `--context-file`:
+
+```bash
+python main.py \
+  --context-file notes/romans-8-sermon.txt \
+  --context-file notes/current-series-background.md
+```
+
 WAV mode uses the same session, resampling, WebSocket, transcript, playback,
 recording, shutdown, and transcription pipeline as a microphone session. Stereo
 files are downmixed unless a 1-based `audio.input_channel` is selected. The file
@@ -291,7 +318,8 @@ python -m scripts.repair_wav sessions/.../english-original.wav
 
 Dashboard controls:
 
-- **S** — start a sermon session
+- **S** — name and start a sermon session, optionally selecting supporting
+  documents
 - **E** — gracefully end and post-transcribe it
 - **A** — choose input/output devices, input channel, and volume
 - **T** — input-level, clipping, output-tone, OpenAI, 10-second translation, or
@@ -333,6 +361,8 @@ sessions/2026-08-30_103015_sunday-service_a1b2c3/
 ├── english-transcript.txt
 ├── russian-transcript.txt
 ├── bilingual-transcript.txt
+├── supporting-documents/
+│   └── sermon-notes.txt
 ├── events.jsonl
 └── application.log
 ```
@@ -342,6 +372,36 @@ exactly one plain-text transcript per language. The live viewer watches the same
 `russian-transcript.txt` that becomes the final archive. Timing, reconnects,
 rotation, queue warnings, and lifecycle data belong in `events.jsonl`; session
 metadata belongs in `session.json`. Raw base64 audio and secrets are never logged.
+
+## Sermon and classroom guidance
+
+There are two levels of guidance:
+
+- Reusable background documents under `guidance.background_files` can describe
+  the church/class purpose, a book or chapter, recurring doctrine, spelling of
+  names, and teaching conventions.
+- Session documents are selected after pressing **S**, or supplied with one or
+  more `--context-file` arguments. These can contain the planned sermon outline,
+  likely Scripture references, names, or the current series background.
+
+Supported files are UTF-8 `.txt`, `.text`, `.md`, `.markdown`, and `.rst`, up to
+the configured per-file limit. Up to 20 files are accepted. Every selected file
+is validated before recording starts and snapshotted under that session's
+`supporting-documents/` directory, so finalization never depends on an external
+or operating-system temporary file. `session.json` records filenames, origins,
+sizes, and hashes without recording the original absolute paths.
+
+At STOP, the configured prompt and bounded document text are sent as
+`gpt-transcribe` context. The prompt explicitly treats the documents as likely
+subject/spelling context and requires transcription of audible speech only,
+because a speaker may not follow the notes verbatim. This improves the final
+English source transcript; it does **not** guide the live Russian translation.
+The app does not create persistent OpenAI Files objects; it includes the bounded
+text directly in the transcription request.
+
+Copy `guidance/church-background.example.txt` to the ignored local file
+`guidance/church-background.txt`, customize it, and list it in `config.yaml`.
+Church-specific background and archived sessions remain outside Git by default.
 
 `english-original.wav` is written incrementally. WAV sizes are finalized on
 normal STOP. If a crash leaves a stale header, preserve the file and run the
@@ -410,7 +470,8 @@ recording remains the recovery source and can still be transcribed afterward.
 7. Run the output tone and set Russian listening volume.
 8. Run the OpenAI test.
 9. Optionally run the 10-second live translation test.
-10. Press **S** and do not begin until the dashboard shows `LIVE`.
+10. Press **S**, select any sermon notes, and do not begin until the dashboard
+    shows `LIVE`.
 11. Confirm Russian audio and the growing Russian transcript in the second
     terminal.
 12. After the sermon press **E**, wait for `COMPLETE`, and inspect the archived
@@ -432,8 +493,9 @@ speaker, or real API key is required. Coverage includes configuration and
 environment overrides, device selection, session artifacts, incremental
 transcripts, WAV writing/repair, resampling, bounded playback, underruns,
 documented WebSocket events, reconnect, server-expiry rotation, local recording
-during translation failure, finalization, transcription context, automatic WAV
-chunking, bilingual output, errors, and the one-transcript-per-language rule.
+during translation failure, finalization, supporting-document validation and
+archiving, transcription context, automatic WAV chunking, bilingual output,
+errors, and the one-transcript-per-language rule.
 
 Automated tests do not establish English-to-Russian quality. Use the script and
 fluent-reviewer procedure in `evaluation/` before deployment.
@@ -470,6 +532,8 @@ or translation correctness.
 - `main.py` — small CLI and signal-aware entry point
 - `app/dashboard.py` — Rich operator dashboard and pre-service controls
 - `app/config.py` — typed YAML configuration and environment overrides
+- `app/guidance.py` — safe text-document loading, session snapshots, and bounded
+  transcription context
 - `app/audio/` — device discovery, physical/WAV capture, resampling, incremental
   WAV recording, bounded jitter playback
 - `app/translation/` — transport interface, exact OpenAI translation WebSocket,

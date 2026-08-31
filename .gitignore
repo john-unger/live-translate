@@ -15,3 +15,6 @@ config.yaml
 *.egg-info/
 dist/
 build/
+/guidance/*
+!/guidance/README.md
+!/guidance/*.example.txt
